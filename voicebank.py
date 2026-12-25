@@ -4,6 +4,7 @@
 使い方:
   python3 voicebank.py slice <録音ファイル> [開始行]   # リスト順に切り分けて units/ に保存
   python3 voicebank.py synth "よみがなのぶんしょう" <出力.wav>  # ひらがな文を合成
+  python3 voicebank.py oto [音源名]  # oto.ini生成＋UTAU用zip作成
 """
 import os, subprocess, sys, wave
 import numpy as np
@@ -130,8 +131,39 @@ def cmd_synth(text, out_path, mora_sec=0.28):
     save_wav(out_path, audio)
     print('saved', out_path, f'{len(audio)/SR:.1f}s')
 
+
+def cmd_oto(name='Musella Alcyone'):
+    """units/ の wav から oto.ini（原音設定の自動推定）と character.txt を生成し、
+    OpenUtau/UTAU にインストールできる zip を作る。"""
+    import zipfile
+    lines = []
+    for f in sorted(os.listdir(UNITS)):
+        if not f.endswith('.wav'):
+            continue
+        label = f[:-4]
+        wf = wave.open(os.path.join(UNITS, f))
+        data = np.frombuffer(wf.readframes(wf.getnframes()), dtype=np.int16).astype(float) / 32768
+        dur = len(data) / SR * 1000
+        env = np.abs(data)
+        onset = int(np.argmax(env > 0.08 * env.max())) / SR * 1000 if env.max() > 0 else 0
+        left = max(0, onset - 20)
+        consonant = 120
+        right = -(dur - left - 300) if dur - left > 300 else 0
+        lines.append(f"{f}={label},{left:.0f},{consonant},{right:.0f},80,40")
+    with open(os.path.join(UNITS, 'oto.ini'), 'w', encoding='shift_jis', errors='replace') as fh:
+        fh.write('\r\n'.join(lines) + '\r\n')
+    with open(os.path.join(UNITS, 'character.txt'), 'w') as fh:
+        fh.write(f'name={name}\r\n')
+    zip_path = os.path.join(BASE, 'voicebank-utau.zip')
+    with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED) as z:
+        for f in sorted(os.listdir(UNITS)):
+            z.write(os.path.join(UNITS, f), f)
+    print(f'oto.ini: {len(lines)} entries / saved {zip_path}')
+
 if __name__ == '__main__':
     if sys.argv[1] == 'slice':
         cmd_slice(sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 1)
+    elif sys.argv[1] == 'oto':
+        cmd_oto(sys.argv[2] if len(sys.argv) > 2 else 'Musella Alcyone')
     elif sys.argv[1] == 'synth':
         cmd_synth(sys.argv[2], sys.argv[3])

@@ -14,8 +14,14 @@ python3 voicebank.py slice 録音ファイル.m4a
 ```
 
 3. `units/` に「あ.wav」形式で121ファイルが生成される
-4. oto.ini を生成して zip 化すれば UTAU / OpenUtau にインストールできる
-5. 読み上げ合成:
+4. oto.ini（原音設定の自動推定）と UTAU 用 zip を生成する:
+
+```bash
+python3 voicebank.py oto 音源名
+```
+
+5. 生成された `voicebank-utau.zip` を UTAU / OpenUtau にインストールする
+6. 読み上げ合成:
 
 ```bash
 python3 voicebank.py synth "こんにちは、みゅせらです。" out.wav
